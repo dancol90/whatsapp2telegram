@@ -1,0 +1,16 @@
+{
+  "name": "wa-to-telegram-bridge",
+  "version": "1.0.0",
+  "description": "Forware WhatsApp images from a group to a Telegram channel",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.9",
+    "node-telegram-bot-api": "^1.2.0",
+    "pino": "^9.3.2",
+    "qrcode-terminal": "^0.12.0"
+  }
+}
