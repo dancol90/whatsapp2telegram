@@ -8,7 +8,7 @@ const P = require('pino');
 const fs = require('fs');
 const path = require('path');
 
-const { TelegramBot } = require('node-telegram-bot-api');
+const { Api: TelegramApi, InputFile } = require('node-telegram-bot-api');
 
 // ---- Configuration -------------------------------------------------------
 
@@ -39,7 +39,7 @@ async function startBot() {
   //  throw new Error('TELEGRAM_BOT_USER_ID is not set.');
 
   if (!telegrambot)
-    telegrambot = new TelegramBot(TELEGRAM_BOT_TOKEN, { polling: false });
+    telegrambot = new TelegramApi(TELEGRAM_BOT_TOKEN);
 
   // ------------------------------
 
@@ -47,10 +47,8 @@ async function startBot() {
 
   const sock = makeWASocket({
     auth: state,
-    // We don't need Baileys to print its own QR box; qrcode-terminal below
-    // gives us a reliable render across terminals. Keep logger quiet.
+    // QR codes are rendered via qrcode-terminal below. Keep logger quiet.
     logger: P({ level: 'silent' }),
-    printQRInTerminal: false,
     syncFullHistory: false, // don't bother pulling old chat history
   });
 
@@ -135,13 +133,14 @@ async function handleMessage(sock, msg) {
   try {
     console.log('Forwarding image to Telegram.');
 
-    //await telegram.sendImage(buffer, filename, imageMessage.caption);
-    await telegrambot.sendPhoto(
-      TELEGRAM_BOT_CHANNEL,
-      buffer,
-      { caption: imageMessage.caption },
-      { contentType: imageMessage.mimetype }
-    );
+    await telegrambot.sendPhoto({
+      chat_id: TELEGRAM_BOT_CHANNEL,
+      photo: new InputFile(buffer, {
+        filename: 'image.jpg',
+        contentType: imageMessage.mimetype || 'image/jpeg',
+      }),
+      caption: imageMessage.caption || undefined,
+    });
 
     console.log('Forwarded image to Telegram.');
   } catch (err) {
