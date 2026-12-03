@@ -28,6 +28,25 @@ const TELEGRAM_BOT_CHANNEL = process.env.TELEGRAM_BOT_CHANNEL;
 
 let telegrambot = null;
 
+// Reconnect backoff: doubles on each consecutive failure, resets once connected.
+const RECONNECT_BASE_DELAY_MS = 1000;
+const RECONNECT_MAX_DELAY_MS = 60_000;
+let reconnectAttempts = 0;
+
+function scheduleReconnect(immediate) {
+  const delay = immediate
+    ? 0
+    : Math.min(RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempts++, RECONNECT_MAX_DELAY_MS);
+
+  console.log(`Reconnecting in ${delay / 1000}s...`);
+  setTimeout(() => {
+    startBot().catch((err) => {
+      console.error('Reconnect failed:', err);
+      scheduleReconnect(false);
+    });
+  }, delay);
+}
+
 async function startBot() {
   if (!TELEGRAM_BOT_TOKEN)
     throw new Error('TELEGRAM_BOT_TOKEN is not set.');
@@ -67,9 +86,14 @@ async function startBot() {
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
-      console.log('Connection closed.', loggedOut ? 'Logged out, delete auth_info/ and re-scan.' : 'Exiting');
-      if (!loggedOut) startBot();
+      console.log(
+        `Connection closed (status ${statusCode ?? 'unknown'}).` +
+          (loggedOut ? ' Logged out, delete auth_info/ and re-scan.' : '')
+      );
+      // WhatsApp asks for an immediate restart right after QR pairing; anything else backs off.
+      if (!loggedOut) scheduleReconnect(statusCode === DisconnectReason.restartRequired);
     } else if (connection === 'open') {
+      reconnectAttempts = 0;
       console.log('Connected to WhatsApp.');
       if (!WHATSAPP_GROUP_JID) {
         console.log('WHATSAPP_GROUP_JID is not set yet.');
